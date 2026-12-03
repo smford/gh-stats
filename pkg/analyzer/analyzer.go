@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/smford/gh-stats/pkg/config"
+	"github.com/smford/gh-stats/pkg/gitutil"
 	"github.com/smford/gh-stats/pkg/sarif"
 )
 
@@ -155,6 +156,39 @@ func IsGeneratedFile(path string) bool {
 		strings.Contains(p, "/dist/") ||
 		strings.HasPrefix(p, "build/") ||
 		strings.Contains(p, "/build/")
+}
+
+// IsBotAuthor returns true if a git commit author represents an automated bot account
+// (e.g., github-actions[bot], dependabot[bot], renovate[bot]).
+func IsBotAuthor(author string) bool {
+	lower := strings.ToLower(strings.TrimSpace(author))
+	if lower == "" {
+		return false
+	}
+	if strings.HasSuffix(lower, "[bot]") {
+		return true
+	}
+	switch lower {
+	case "github-actions", "dependabot", "dependabot-preview", "renovate", "renovate-bot",
+		"snyk-bot", "codecov", "greenkeeper", "mergify", "pre-commit-ci":
+		return true
+	}
+	return false
+}
+
+// SelectPrimaryFile picks a representative file from sorted diff stats for summary SARIF results.
+// It prefers the highest-churn non-test, non-generated file so GitHub Code Scanning does not
+// misclassify release/PR/drift summaries as test-only findings.
+func SelectPrimaryFile(sortedFiles []gitutil.FileDiffStat) string {
+	if len(sortedFiles) == 0 {
+		return "README.md"
+	}
+	for _, f := range sortedFiles {
+		if !IsTestFile(f.Path) && !IsGeneratedFile(f.Path) {
+			return f.Path
+		}
+	}
+	return sortedFiles[0].Path
 }
 
 // Rules definitions for SARIF reporting

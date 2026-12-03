@@ -123,6 +123,21 @@ func TestSyntheticDriftAudit(t *testing.T) {
 	if !ruleMap[RuleDriftSensitive.ID] {
 		t.Errorf("expected %s in SARIF rules", RuleDriftSensitive.ID)
 	}
+
+	// Verify sensitive drift findings are anchored on actual sensitive files
+	sensitivePaths := make(map[string]bool)
+	for _, res := range doc.Runs[0].Results {
+		if res.RuleID == RuleDriftSensitive.ID {
+			if len(res.Locations) == 0 {
+				t.Errorf("expected location for %s result", RuleDriftSensitive.ID)
+				continue
+			}
+			sensitivePaths[res.Locations[0].PhysicalLocation.ArtifactLocation.URI] = true
+		}
+	}
+	if !sensitivePaths["migrations/001_users.sql"] || !sensitivePaths["Dockerfile"] {
+		t.Errorf("expected sensitive drift results anchored on migrations/001_users.sql and Dockerfile, got %v", sensitivePaths)
+	}
 }
 
 func TestDriftExcessiveWarning(t *testing.T) {

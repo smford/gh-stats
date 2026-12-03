@@ -196,5 +196,27 @@ func TestSyntheticReleaseComparison(t *testing.T) {
 	if !ruleIDs[RuleReleaseBlastRadius.ID] {
 		t.Errorf("expected RuleReleaseBlastRadius in SARIF rules")
 	}
+
+	// Verify blast radius results are anchored on actual sensitive files, not primaryFile
+	blastPaths := make(map[string]bool)
+	for _, res := range report.Runs[0].Results {
+		if res.RuleID == RuleReleaseBlastRadius.ID {
+			if len(res.Locations) == 0 {
+				t.Errorf("expected physical location for %s result", RuleReleaseBlastRadius.ID)
+				continue
+			}
+			uri := res.Locations[0].PhysicalLocation.ArtifactLocation.URI
+			blastPaths[uri] = true
+		}
+	}
+	if !blastPaths["migrations/001_users.sql"] {
+		t.Errorf("expected blast radius result anchored on migrations/001_users.sql, got %v", blastPaths)
+	}
+	if !blastPaths[".github/workflows/ci.yml"] {
+		t.Errorf("expected blast radius result anchored on .github/workflows/ci.yml, got %v", blastPaths)
+	}
+	if IsTestFile(stats.PrimaryFile) {
+		t.Errorf("expected PrimaryFile to prefer non-test file, got %s", stats.PrimaryFile)
+	}
 }
 

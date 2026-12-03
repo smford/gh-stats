@@ -140,12 +140,7 @@ func AnalyzePR(runner *gitutil.Runner, baseRef, headRef string, cfg *config.Conf
 		return (sortedFiles[i].Additions + sortedFiles[i].Deletions) > (sortedFiles[j].Additions + sortedFiles[j].Deletions)
 	})
 	stats.TopChangedFiles = sortedFiles
-
-	if len(sortedFiles) > 0 {
-		stats.PrimaryFile = sortedFiles[0].Path
-	} else {
-		stats.PrimaryFile = "README.md"
-	}
+	stats.PrimaryFile = SelectPrimaryFile(sortedFiles)
 
 	stats.RecommendedReviewers = findRecommendedReviewers(runner, stats)
 	calculateRisk(stats)
@@ -198,7 +193,7 @@ func findRecommendedReviewers(runner *gitutil.Runner, stats *PRStats) []Reviewer
 
 		for author, count := range authors {
 			cleanAuthor := strings.TrimSpace(author)
-			if cleanAuthor == "" || strings.ToLower(cleanAuthor) == prAuthor {
+			if cleanAuthor == "" || strings.ToLower(cleanAuthor) == prAuthor || IsBotAuthor(cleanAuthor) {
 				continue
 			}
 			authorScores[cleanAuthor] += count

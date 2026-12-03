@@ -82,3 +82,19 @@ func TestSARIFBuildAndSerialize(t *testing.T) {
 		t.Errorf("expected startLine 42, got %d", loc.PhysicalLocation.Region.StartLine)
 	}
 }
+
+func TestBuilderSetToolVersion(t *testing.T) {
+	b := NewBuilder()
+	b.SetToolVersion("")
+	if got := b.Build().Runs[0].Tool.Driver.Version; got != ToolVersion {
+		t.Errorf("empty version should keep default %s, got %s", ToolVersion, got)
+	}
+	b.SetToolVersion("dev")
+	if got := b.Build().Runs[0].Tool.Driver.Version; got != ToolVersion {
+		t.Errorf("dev version should keep default %s, got %s", ToolVersion, got)
+	}
+	b.SetToolVersion("v0.11.4")
+	if got := b.Build().Runs[0].Tool.Driver.Version; got != "v0.11.4" {
+		t.Errorf("expected version v0.11.4, got %s", got)
+	}
+}

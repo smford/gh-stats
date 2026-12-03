@@ -154,11 +154,7 @@ func AnalyzeRelease(runner *gitutil.Runner, baseRef, headRef string, cfg *config
 		return (validDiffStats[i].Additions + validDiffStats[i].Deletions) > (validDiffStats[j].Additions + validDiffStats[j].Deletions)
 	})
 	stats.TopChangedFiles = validDiffStats
-	if len(validDiffStats) > 0 {
-		stats.PrimaryFile = validDiffStats[0].Path
-	} else {
-		stats.PrimaryFile = "README.md"
-	}
+	stats.PrimaryFile = SelectPrimaryFile(validDiffStats)
 
 	// Categorize commits and identify breaking changes
 	authorCounts := make(map[string]int)
@@ -413,35 +409,33 @@ func (s *ReleaseStats) PopulateSARIF(b *sarif.Builder) {
 		)
 	}
 
-	// 3. High Blast Radius Warning
+	// 3. High Blast Radius Warning (anchored per modified sensitive file)
 	if len(s.SensitiveFiles) > 0 {
 		b.AddRule(RuleReleaseBlastRadius)
-		catSet := make(map[string]bool)
-		var catList []string
 		for _, sf := range s.SensitiveFiles {
-			if !catSet[sf.Category] {
-				catSet[sf.Category] = true
-				catList = append(catList, sf.Category)
+			blastMsg := fmt.Sprintf("High-blast-radius file modified in release %s...%s: %s (%s)", s.BaseRef, s.HeadRef, sf.Path, sf.Category)
+			var asb strings.Builder
+			asb.WriteString(fmt.Sprintf("### 🛡️ High Blast Radius File in Release `%s...%s`\n\n", s.BaseRef, s.HeadRef))
+			asb.WriteString(fmt.Sprintf("- **File:** `%s`\n", sf.Path))
+			asb.WriteString(fmt.Sprintf("- **Category:** %s\n", sf.Category))
+			asb.WriteString(fmt.Sprintf("- **Delta:** `+%d / -%d`\n", sf.Additions, sf.Deletions))
+			if sf.Description != "" {
+				asb.WriteString(fmt.Sprintf("\n%s\n", sf.Description))
 			}
+			blastProps := map[string]any{
+				"path":           sf.Path,
+				"category":       sf.Category,
+				"sensitiveCount": len(s.SensitiveFiles),
+			}
+			b.AddResult(
+				RuleReleaseBlastRadius.ID,
+				"warning",
+				blastMsg,
+				asb.String(),
+				sf.Path,
+				1,
+				blastProps,
+			)
 		}
-		blastMsg := fmt.Sprintf("%d high-blast-radius file(s) modified in release %s...%s (%s)", len(s.SensitiveFiles), s.BaseRef, s.HeadRef, strings.Join(catList, ", "))
-		var asb strings.Builder
-		asb.WriteString(fmt.Sprintf("### 🛡️ High Blast Radius Files in Release `%s...%s`\n\n", s.BaseRef, s.HeadRef))
-		for _, sf := range s.SensitiveFiles {
-			asb.WriteString(fmt.Sprintf("- `%s` (%s)\n", sf.Path, sf.Category))
-		}
-		blastProps := map[string]any{
-			"sensitiveCount": len(s.SensitiveFiles),
-			"categories":     catList,
-		}
-		b.AddResult(
-			RuleReleaseBlastRadius.ID,
-			"warning",
-			blastMsg,
-			asb.String(),
-			primaryFile,
-			1,
-			blastProps,
-		)
 	}
 }

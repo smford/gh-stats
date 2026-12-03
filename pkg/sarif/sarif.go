@@ -37,6 +37,13 @@ func NewBuilder() *Builder {
 	}
 }
 
+// SetToolVersion overrides the SARIF driver tool version when a non-empty release version is supplied.
+func (b *Builder) SetToolVersion(v string) {
+	if v != "" && v != "dev" {
+		b.toolVersion = v
+	}
+}
+
 // AddRule registers a rule/descriptor if not already present, returning its index.
 func (b *Builder) AddRule(rule Rule) int {
 	if idx, exists := b.ruleIndices[rule.ID]; exists {

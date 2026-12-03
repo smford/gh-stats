@@ -124,11 +124,7 @@ func AnalyzeDrift(runner *gitutil.Runner, baseRef, headRef string, cfg *config.C
 		return (validDiffStats[i].Additions + validDiffStats[i].Deletions) > (validDiffStats[j].Additions + validDiffStats[j].Deletions)
 	})
 	stats.TopChangedFiles = validDiffStats
-	if len(validDiffStats) > 0 {
-		stats.PrimaryFile = validDiffStats[0].Path
-	} else {
-		stats.PrimaryFile = "README.md"
-	}
+	stats.PrimaryFile = SelectPrimaryFile(validDiffStats)
 
 	// Identify breaking changes from unpromoted commits
 	for _, c := range unpromotedCommits {
@@ -355,35 +351,33 @@ func (s *DriftStats) PopulateSARIF(b *sarif.Builder) {
 		)
 	}
 
-	// 4. Unpromoted Sensitive Files
+	// 4. Unpromoted Sensitive Files (anchored per sensitive file)
 	if len(s.SensitiveFiles) > 0 {
 		b.AddRule(RuleDriftSensitive)
-		catSet := make(map[string]bool)
-		var catList []string
 		for _, sf := range s.SensitiveFiles {
-			if !catSet[sf.Category] {
-				catSet[sf.Category] = true
-				catList = append(catList, sf.Category)
+			blastMsg := fmt.Sprintf("Unpromoted high-blast-radius file awaiting promotion from %s to %s: %s (%s)", s.HeadRef, s.BaseRef, sf.Path, sf.Category)
+			var asb strings.Builder
+			asb.WriteString(fmt.Sprintf("### 🛡️ Unpromoted High Blast Radius File (`%s` ➔ `%s`)\n\n", s.HeadRef, s.BaseRef))
+			asb.WriteString(fmt.Sprintf("- **File:** `%s`\n", sf.Path))
+			asb.WriteString(fmt.Sprintf("- **Category:** %s\n", sf.Category))
+			asb.WriteString(fmt.Sprintf("- **Delta:** `+%d / -%d`\n", sf.Additions, sf.Deletions))
+			if sf.Description != "" {
+				asb.WriteString(fmt.Sprintf("\n%s\n", sf.Description))
 			}
+			blastProps := map[string]any{
+				"path":           sf.Path,
+				"category":       sf.Category,
+				"sensitiveCount": len(s.SensitiveFiles),
+			}
+			b.AddResult(
+				RuleDriftSensitive.ID,
+				"warning",
+				blastMsg,
+				asb.String(),
+				sf.Path,
+				1,
+				blastProps,
+			)
 		}
-		blastMsg := fmt.Sprintf("%d unpromoted high-blast-radius file(s) awaiting promotion from %s to %s (%s)", len(s.SensitiveFiles), s.HeadRef, s.BaseRef, strings.Join(catList, ", "))
-		var asb strings.Builder
-		asb.WriteString(fmt.Sprintf("### 🛡️ Unpromoted High Blast Radius Files (`%s` ➔ `%s`)\n\n", s.HeadRef, s.BaseRef))
-		for _, sf := range s.SensitiveFiles {
-			asb.WriteString(fmt.Sprintf("- `%s` (%s)\n", sf.Path, sf.Category))
-		}
-		blastProps := map[string]any{
-			"sensitiveCount": len(s.SensitiveFiles),
-			"categories":     catList,
-		}
-		b.AddResult(
-			RuleDriftSensitive.ID,
-			"warning",
-			blastMsg,
-			asb.String(),
-			primaryFile,
-			1,
-			blastProps,
-		)
 	}
 }

@@ -66,9 +66,11 @@ func AnalyzeRepo(runner *gitutil.Runner, commitLimit int, cfg *config.Config) (*
 	}
 
 	var trackedFiles []string
+	trackedSet := make(map[string]bool, len(allTrackedFiles))
 	for _, f := range allTrackedFiles {
 		if !cfg.IsIgnored(f) {
 			trackedFiles = append(trackedFiles, f)
+			trackedSet[f] = true
 		}
 	}
 
@@ -104,25 +106,54 @@ func AnalyzeRepo(runner *gitutil.Runner, commitLimit int, cfg *config.Config) (*
 		})
 	}
 	sort.Slice(stats.ExtensionBreakdown, func(i, j int) bool {
-		return stats.ExtensionBreakdown[i].Count > stats.ExtensionBreakdown[j].Count
+		if stats.ExtensionBreakdown[i].Count != stats.ExtensionBreakdown[j].Count {
+			return stats.ExtensionBreakdown[i].Count > stats.ExtensionBreakdown[j].Count
+		}
+		return stats.ExtensionBreakdown[i].Extension < stats.ExtensionBreakdown[j].Extension
 	})
 
-	// Hotspots
+	// Hotspots: restrict to currently tracked source/config files (excluding deleted, docs, and generated files)
 	churnCounts, _ := runner.GetFileChurnFrequency(commitLimit)
+	var fallbackHotspots []ChurnEntry
 	for path, count := range churnCounts {
-		if path != "" && !cfg.IsIgnored(path) {
-			stats.ChurnHotspots = append(stats.ChurnHotspots, ChurnEntry{
+		if path == "" || cfg.IsIgnored(path) || !trackedSet[path] {
+			continue
+		}
+		if IsDocumentationFile(path) || IsGeneratedFile(path) {
+			fallbackHotspots = append(fallbackHotspots, ChurnEntry{
 				Path:  path,
 				Count: count,
 			})
+			continue
 		}
+		stats.ChurnHotspots = append(stats.ChurnHotspots, ChurnEntry{
+			Path:  path,
+			Count: count,
+		})
+	}
+	if len(stats.ChurnHotspots) == 0 && len(fallbackHotspots) > 0 {
+		stats.ChurnHotspots = fallbackHotspots
 	}
 	sort.Slice(stats.ChurnHotspots, func(i, j int) bool {
-		return stats.ChurnHotspots[i].Count > stats.ChurnHotspots[j].Count
+		if stats.ChurnHotspots[i].Count != stats.ChurnHotspots[j].Count {
+			return stats.ChurnHotspots[i].Count > stats.ChurnHotspots[j].Count
+		}
+		return stats.ChurnHotspots[i].Path < stats.ChurnHotspots[j].Path
 	})
 
-	// Contributor concentration
-	authorCounts, _ := runner.GetAuthorStats(commitLimit)
+	// Contributor concentration: exclude automated bot accounts so CI bots do not trigger false bus-factor alerts
+	rawAuthorCounts, _ := runner.GetAuthorStats(commitLimit)
+	authorCounts := make(map[string]int, len(rawAuthorCounts))
+	for author, count := range rawAuthorCounts {
+		if !IsBotAuthor(author) {
+			authorCounts[author] = count
+		}
+	}
+	// Fallback to raw author counts if repository history contains only bot commits
+	if len(authorCounts) == 0 {
+		authorCounts = rawAuthorCounts
+	}
+
 	totalCommits := 0
 	for _, c := range authorCounts {
 		totalCommits += c
@@ -140,14 +171,20 @@ func AnalyzeRepo(runner *gitutil.Runner, commitLimit int, cfg *config.Config) (*
 		})
 	}
 	sort.Slice(stats.TopContributors, func(i, j int) bool {
-		return stats.TopContributors[i].Commits > stats.TopContributors[j].Commits
+		if stats.TopContributors[i].Commits != stats.TopContributors[j].Commits {
+			return stats.TopContributors[i].Commits > stats.TopContributors[j].Commits
+		}
+		return stats.TopContributors[i].Author < stats.TopContributors[j].Author
 	})
 
 	if len(stats.TopContributors) > 0 {
 		stats.TopAuthorPercentage = stats.TopContributors[0].Percentage
 	}
 
-	if len(stats.ChurnHotspots) > 0 {
+	// Keep PrimaryFile stably anchored on README.md when present to avoid Code Scanning alert ID churn
+	if trackedSet["README.md"] {
+		stats.PrimaryFile = "README.md"
+	} else if len(stats.ChurnHotspots) > 0 {
 		stats.PrimaryFile = stats.ChurnHotspots[0].Path
 	} else if len(trackedFiles) > 0 {
 		stats.PrimaryFile = trackedFiles[0]

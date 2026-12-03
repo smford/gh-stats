@@ -139,6 +139,7 @@ func main() {
 
 	runner := gitutil.NewRunner(flagRepoPath)
 	builder := sarif.NewBuilder()
+	builder.SetToolVersion(version)
 
 	cfg, err := config.LoadConfig(flagConfigPath, flagRepoPath)
 	if err != nil {
