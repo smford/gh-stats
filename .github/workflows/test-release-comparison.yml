@@ -15,6 +15,10 @@ on:
         description: 'Risk threshold to test quality gate ("CRITICAL", "HIGH", "MEDIUM", "LOW")'
         required: false
         default: ''
+      upload_sarif:
+        description: 'Upload SARIF results to GitHub Code Scanning (default false to prevent stale manual-run alerts on main)'
+        required: false
+        default: 'false'
 
 permissions:
   contents: read
@@ -61,7 +65,7 @@ jobs:
           fail-on: ${{ inputs.fail_on }}
           output: live-release-comparison.sarif
           export-json: live-release-metrics.json
-          upload-sarif: 'true'
+          upload-sarif: ${{ inputs.upload_sarif }}
           category: 'gh-stats-release'
           token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -74,11 +78,18 @@ jobs:
           if-no-files-found: ignore
 
       - name: Display Release Outputs
+        env:
+          RELEASE_BASE_REF: ${{ steps.release-stats.outputs.release-base-ref }}
+          RELEASE_HEAD_REF: ${{ steps.release-stats.outputs.release-head-ref }}
+          RELEASE_COMMITS_COUNT: ${{ steps.release-stats.outputs.release-commits-count }}
+          RELEASE_BREAKING_COUNT: ${{ steps.release-stats.outputs.release-breaking-count }}
+          RELEASE_RISK_LEVEL: ${{ steps.release-stats.outputs.release-risk-level }}
+          RELEASE_RISK_SCORE: ${{ steps.release-stats.outputs.release-risk-score }}
         run: |
           echo "📦 Release Comparison Completed:"
-          echo "  - Base Ref: ${{ steps.release-stats.outputs.release-base-ref }}"
-          echo "  - Head Ref: ${{ steps.release-stats.outputs.release-head-ref }}"
-          echo "  - Commits: ${{ steps.release-stats.outputs.release-commits-count }}"
-          echo "  - Breaking Changes: ${{ steps.release-stats.outputs.release-breaking-count }}"
-          echo "  - Risk Level: ${{ steps.release-stats.outputs.release-risk-level }}"
-          echo "  - Risk Score: ${{ steps.release-stats.outputs.release-risk-score }}"
+          echo "  - Base Ref: ${RELEASE_BASE_REF}"
+          echo "  - Head Ref: ${RELEASE_HEAD_REF}"
+          echo "  - Commits: ${RELEASE_COMMITS_COUNT}"
+          echo "  - Breaking Changes: ${RELEASE_BREAKING_COUNT}"
+          echo "  - Risk Level: ${RELEASE_RISK_LEVEL}"
+          echo "  - Risk Score: ${RELEASE_RISK_SCORE}"

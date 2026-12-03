@@ -15,6 +15,10 @@ on:
         description: 'Quality gate risk threshold to fail on ("CRITICAL", "HIGH", "MEDIUM", "LOW")'
         required: false
         default: ''
+      upload_sarif:
+        description: 'Upload SARIF results to GitHub Code Scanning (default false to prevent stale manual-run alerts on main)'
+        required: false
+        default: 'false'
 
 permissions:
   contents: read
@@ -61,7 +65,7 @@ jobs:
           fail-on: ${{ inputs.fail_on }}
           output: drift-audit.sarif
           export-json: drift-metrics.json
-          upload-sarif: 'true'
+          upload-sarif: ${{ inputs.upload_sarif }}
           category: 'gh-stats-drift'
           token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -74,16 +78,25 @@ jobs:
           if-no-files-found: ignore
 
       - name: Display Environment Drift Outputs
+        env:
+          DRIFT_BASE_REF: ${{ steps.drift-stats.outputs.drift-base-ref }}
+          DRIFT_HEAD_REF: ${{ steps.drift-stats.outputs.drift-head-ref }}
+          DRIFT_COMMITS_AHEAD: ${{ steps.drift-stats.outputs.drift-commits-ahead }}
+          DRIFT_COMMITS_BEHIND: ${{ steps.drift-stats.outputs.drift-commits-behind }}
+          DRIFT_BREAKING_COUNT: ${{ steps.drift-stats.outputs.drift-breaking-count }}
+          DRIFT_SENSITIVE_COUNT: ${{ steps.drift-stats.outputs.drift-sensitive-count }}
+          DRIFT_RISK_LEVEL: ${{ steps.drift-stats.outputs.drift-risk-level }}
+          DRIFT_RISK_SCORE: ${{ steps.drift-stats.outputs.drift-risk-score }}
         run: |
           echo "=========================================="
           echo "🌐 Environment Drift & Promotion Audit Demo"
           echo "=========================================="
-          echo "Base Environment:      ${{ steps.drift-stats.outputs.drift-base-ref }}"
-          echo "Candidate Environment: ${{ steps.drift-stats.outputs.drift-head-ref }}"
-          echo "Commits Ahead:         ${{ steps.drift-stats.outputs.drift-commits-ahead }}"
-          echo "Commits Behind:        ${{ steps.drift-stats.outputs.drift-commits-behind }}"
-          echo "Breaking Changes:      ${{ steps.drift-stats.outputs.drift-breaking-count }}"
-          echo "Sensitive Files:       ${{ steps.drift-stats.outputs.drift-sensitive-count }}"
-          echo "Promotion Risk Level:  ${{ steps.drift-stats.outputs.drift-risk-level }}"
-          echo "Promotion Risk Score:  ${{ steps.drift-stats.outputs.drift-risk-score }}/100"
+          echo "Base Environment:      ${DRIFT_BASE_REF}"
+          echo "Candidate Environment: ${DRIFT_HEAD_REF}"
+          echo "Commits Ahead:         ${DRIFT_COMMITS_AHEAD}"
+          echo "Commits Behind:        ${DRIFT_COMMITS_BEHIND}"
+          echo "Breaking Changes:      ${DRIFT_BREAKING_COUNT}"
+          echo "Sensitive Files:       ${DRIFT_SENSITIVE_COUNT}"
+          echo "Promotion Risk Level:  ${DRIFT_RISK_LEVEL}"
+          echo "Promotion Risk Score:  ${DRIFT_RISK_SCORE}/100"
           echo "=========================================="

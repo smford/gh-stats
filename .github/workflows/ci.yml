@@ -8,7 +8,6 @@ on:
 
 permissions:
   contents: read
-  security-events: write # Required for uploading SARIF to Code Scanning
   pull-requests: read
 
 jobs:
@@ -61,6 +60,14 @@ jobs:
         with:
           target: auto # Analyzes PR on pull_request events, or repo on push
           output: gh-stats.sarif
-          upload-sarif: 'true'
+          # Dedicated workflows (repo-stats.yml and pr-stats.yml) own Code Scanning SARIF uploads
+          # to prevent duplicate alert instances across overlapping categories.
+          upload-sarif: 'false'
           category: 'gh-stats-dogfood'
           token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Validate Generated SARIF
+        run: |
+          test -s gh-stats.sarif
+          jq -e '.version == "2.1.0" and .runs[0].tool.driver.name == "gh-stats" and (.runs[0].results | length) > 0' gh-stats.sarif > /dev/null
+          echo "✅ Validated SARIF v2.1.0 output ($(jq '.runs[0].results | length' gh-stats.sarif) result(s))"

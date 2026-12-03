@@ -239,8 +239,9 @@ runs:
         INPUT_TOKEN: ${{ inputs.token != '' && inputs.token || github.token }}
         GITHUB_TOKEN: ${{ inputs.token != '' && inputs.token || github.token }}
       run: |
-        (cd "${{ github.action_path }}" && go build -o /tmp/gh-stats ./cmd/gh-stats)
-        /tmp/gh-stats
+        BIN_PATH="${RUNNER_TEMP:-/tmp}/gh-stats"
+        (cd "${{ github.action_path }}" && go build -o "${BIN_PATH}" ./cmd/gh-stats)
+        "${BIN_PATH}"
 
     - name: Upload SARIF to GitHub Code Scanning
       if: ${{ inputs.upload-sarif == 'true' }}
