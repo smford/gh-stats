@@ -206,17 +206,17 @@ jobs:
 | `GHSTATS008-PR-CI-LATENCY` | `warning` | PR | CI pipeline check run exceeds latency threshold |
 | `GHSTATS009-PR-CI-FLAKINESS` | `warning` | PR | CI check run failed and then passed on retry on the same commit SHA |
 | `GHSTATS010-RISK-BUDGET-EXCEEDED` | `warning` / `error` | PR | Squad PR risk budget or critical PR limit exceeded in rolling window |
-| `GHSTATS101-REPO-SUMMARY` | `note` | Repo | Architecture overview, test density %, language breakdown |
-| `GHSTATS102-REPO-HOTSPOTS` | `note` | Repo | High-churn files identified across commit history |
-| `GHSTATS103-REPO-BUS-FACTOR` | `warning` | Repo | Single contributor accounts for >75% of commits |
+| `GHSTATS101-REPO-SUMMARY` | `note` | Repo | Architecture overview, test density %, language breakdown (stably anchored on `README.md`) |
+| `GHSTATS102-REPO-HOTSPOTS` | `note` | Repo | High-churn tracked source/config files across commit history (excludes deleted, doc, and generated files) |
+| `GHSTATS103-REPO-BUS-FACTOR` | `warning` | Repo | Single human contributor accounts for >75% of commits in multi-contributor repos (excludes bot accounts like `github-actions[bot]`) |
 | `GHSTATS104-REPO-API-METADATA` | `note` | Repo | GitHub ecosystem metrics (stars, forks, open issue queue) |
 | `GHSTATS201-RELEASE-SUMMARY` | `note` | Release | Release comparison delta, velocity, breaking change count, and readiness summary |
 | `GHSTATS202-RELEASE-BREAKING` | `warning` | Release | Breaking change syntax (`!:`, `BREAKING CHANGE:`) or database schema migrations detected |
-| `GHSTATS203-RELEASE-BLAST-RADIUS` | `warning` | Release | High-blast-radius infrastructure, CI/CD, or auth files modified in release |
+| `GHSTATS203-RELEASE-BLAST-RADIUS` | `warning` | Release | High-blast-radius infrastructure, CI/CD, or auth files modified in release (anchored per sensitive file) |
 | `GHSTATS301-DRIFT-SUMMARY` | `note` | Drift | Environment drift and promotion audit summary, ahead/behind counts, and unpromoted volume |
 | `GHSTATS302-DRIFT-EXCESSIVE` | `warning` | Drift | Excessive commit divergence detected between deployment environments (batch promotion risk) |
 | `GHSTATS303-DRIFT-UNPROMOTED-BREAKING` | `warning` | Drift | Unpromoted breaking changes or database schema migrations waiting between environments |
-| `GHSTATS304-DRIFT-UNPROMOTED-SENSITIVE` | `warning` | Drift | Unpromoted critical infrastructure, CI/CD pipeline, or security configuration changes |
+| `GHSTATS304-DRIFT-UNPROMOTED-SENSITIVE` | `warning` | Drift | Unpromoted critical infrastructure, CI/CD pipeline, or security configuration changes (anchored per sensitive file) |
 
 ---
 
@@ -978,6 +978,8 @@ go vet ./...
 
 ## 🔒 Security & SRE Best Practices
 
-1. **Least Privilege Permissions:** The action only requires `contents: read` to examine code and `security-events: write` to post SARIF alerts to GitHub Code Scanning.
-2. **Deterministic & Fast:** Avoids network calls during diff/repo analysis, running git queries locally with timeouts.
-3. **No Code Uploaded to External Services:** All processing happens entirely within the GitHub Actions runner.
+1. **Least Privilege Permissions:** The action only requires `contents: read` to examine code and `security-events: write` to post SARIF alerts to GitHub Code Scanning. Workflows that only validate SARIF locally (`upload-sarif: 'false'`) should omit `security-events: write`.
+2. **Code Scanning SARIF Category Hygiene:** Assign a single canonical workflow per SARIF category (`gh-stats-repo` for scheduled/main-branch repo health, `gh-stats-pr` for PR quality gates) to avoid duplicate alert instances. Keep `upload-sarif: 'false'` by default on manual `workflow_dispatch` test or demo workflows so one-off runs do not leave permanent orphaned alerts on `main`.
+3. **Workflow Script-Injection Prevention & Isolation:** Always pass dynamic action outputs and inputs through `env:` bindings rather than interpolating `${{ steps.*.outputs.* }}` directly into `run:` shell commands, and isolate transient binaries under `${RUNNER_TEMP}`.
+4. **Deterministic & Fast:** Avoids network calls during diff/repo analysis, running git queries locally with timeouts.
+5. **No Code Uploaded to External Services:** All processing happens entirely within the GitHub Actions runner.
