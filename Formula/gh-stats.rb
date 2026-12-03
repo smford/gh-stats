@@ -5,28 +5,28 @@
 class GhStats < Formula
   desc "SRE & developer reliability statistics for GitHub PRs and repositories"
   homepage "https://github.com/smford/gh-stats"
-  version "0.11.3"
+  version "0.11.4"
   license "MIT"
 
   on_macos do
     on_arm do
       url "https://github.com/smford/gh-stats/releases/download/v#{version}/gh-stats_#{version}_darwin_arm64.tar.gz"
-      sha256 "800fba8b36b326abb299b8e9bf0ac810949476de95ca0356572c9efb901a2b7b"
+      sha256 "112cd5c459b1e219887d041bf7be46d0c0509ca963ff85990bd3f301abedf3c1"
     end
     on_intel do
       url "https://github.com/smford/gh-stats/releases/download/v#{version}/gh-stats_#{version}_darwin_amd64.tar.gz"
-      sha256 "3d7659e5869a56fbc1143e5c1ac3121b084d01a09990d642cb37f64d7169c176"
+      sha256 "481d6ebc0880c9813c49eb0ad5223e5d92ac593eeee555a552750be77021251c"
     end
   end
 
   on_linux do
     on_arm do
       url "https://github.com/smford/gh-stats/releases/download/v#{version}/gh-stats_#{version}_linux_arm64.tar.gz"
-      sha256 "c1209760d64fdc247be41beddbf2e65adece3f856e1498b0c8ab48da3c013d33"
+      sha256 "5f683b9ebec7430876ab64b735e9210e441d2f17050b125ab65841d71b5b212a"
     end
     on_intel do
       url "https://github.com/smford/gh-stats/releases/download/v#{version}/gh-stats_#{version}_linux_amd64.tar.gz"
-      sha256 "b7346f15c6ce6f0ff4844482bbad52c2b12dc7efdcfed8a446f986077a371de3"
+      sha256 "9d30b00d462780d44c1e12c9ae0259c43f072359ff08d4251946e82e4f0aef46"
     end
   end
 
