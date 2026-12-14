@@ -71,7 +71,7 @@ jobs:
 
       - name: Upload Release Metrics JSON Artifact
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: live-release-metrics
           path: live-release-metrics.json
