@@ -11,7 +11,7 @@ COPY . .
 
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /bin/gh-stats ./cmd/gh-stats
 
-FROM alpine:3.20
+FROM alpine:3.25
 
 RUN apk add --no-cache git ca-certificates
 
